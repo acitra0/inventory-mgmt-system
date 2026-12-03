@@ -128,7 +128,29 @@ def search_products(conn, cursor):
     display_results(results)
 
 def update_stock(conn, cursor):
-    print("Hello!")
+    try:
+        product_id = int(input("Enter a product ID: "))
+        new_quantity = int(input("Enter updated quantity: "))
+    except ValueError:
+        print("Invalid input.")
+        return
+    
+    if product_id < 0 or new_quantity < 0:
+        print("ID and quantity cannot be negative.")
+        return
+    
+    query = "UPDATE products SET quantity = ? WHERE id = ?"
+    
+    try:
+        with conn:
+            cursor.execute(query, (new_quantity, product_id))
+            if cursor.rowcount == 0:
+                print(f"Product ID {product_id} does not exist.")
+            else:
+                print("Quantity has been successfully updated.")
+    except Exception as e:
+        print(e)
+        return
 
 def delete_product(conn, cursor):
     print("Hello!")
