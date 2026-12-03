@@ -1,5 +1,7 @@
 import sqlite3
 
+categories = ['electronics', 'clothing', 'home', 'food', 'other']
+
 def display_choices(): 
     print(
         "===== INVENTORY MANAGER =====",
@@ -38,11 +40,11 @@ def get_connection(db_name):
 # Step 2 - Create a Table in the Database
 def create_table(conn):
     query = """
-    CREATE TABLE IF NOT EXISTS users (
+    CREATE TABLE IF NOT EXISTS products (
         id INTEGER PRIMARY KEY,
         name TEXT NOT NULL,
-        category TEXT CHECK(category IN ('electronics', 'clothing', 'home', 'food', 'other)) NOT NULL,
-        quantity INTEGER NOT NULL
+        category TEXT CHECK(category IN ('electronics', 'clothing', 'home', 'food', 'other')) NOT NULL,
+        quantity INTEGER NOT NULL,
         unit_price INTEGER NOT NULL
     )    
     """
@@ -52,6 +54,51 @@ def create_table(conn):
     except Exception as e:
         print(e)
 
+def add_product(conn):
+    query = "INSERT INTO products (name, category, quantity, unit_price) VALUES (?, ?, ?, ?)"
+
+    name = input("Enter product name: ").strip().lower()
+
+    category = input("Enter category(electronics, clothing, home, food, other): ").strip().lower()
+    # Verifies that user enters one of the five categories
+    if category not in categories:
+        print("Not a valid category.")
+        return
+
+    try: 
+        quantity = int(input("Enter quantity: "))
+        unit_price = round(float(input("Enter a price: ")), 2) * 100
+    except ValueError:
+        print("Invalid input.")
+        return
+
+    if quantity < 0 or unit_price < 0:
+        print("Quantity and unit prices cannot be negative.")
+        return
+
+    try:
+        with conn:
+            conn.execute(query,(name, category, quantity, unit_price))
+        print(f"Product: {name} has been successfully added to your database!")
+    except Exception as e:
+        print(e)
+
+def view_products(conn):
+    print("Hello!")
+
+
+def search_products(conn):
+    print("Hello!")
+
+def update_stock(conn):
+    print("Hello!")
+
+def delete_product(conn):
+    print("Hello!")
+
+def inventory_summary(conn):
+    print("Hello!")
+
 def handle_choice(choice):
     actions = {
         1: add_product,
@@ -59,15 +106,16 @@ def handle_choice(choice):
         3: search_products,
         4: update_stock,
         5: delete_product,
-        6: inventory_summary
+        6: inventory_summary 
     }
 
-    actions[choice]()
+    actions[choice](conn)
 
+# Gets a connection with inventory.db, storing it in conn variable
+conn = get_connection("inventory.db")
 
 def main():
-    # Gets a connection with inventory.db, storing it in conn variable
-    conn = get_connection("inventory.db")
+    create_table(conn)
     try:
         create_table(conn)
         while True:
@@ -87,10 +135,7 @@ def main():
             handle_choice(choice)
             
     except Exception as e:
-        print()
-
-
-
+        print(e)
 
     finally: 
         conn.close()
