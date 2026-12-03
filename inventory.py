@@ -20,6 +20,7 @@ def display_choices():
 def get_choice():
     try:
         choice = int(input("Enter your choice: "))
+        print("")
     except ValueError:
         print("Invalid input.")
         return
@@ -84,8 +85,21 @@ def add_product(conn):
         print(e)
 
 def view_products(conn):
-    print("Hello!")
+    query = "SELECT * FROM products"
 
+    try:
+        with conn:
+            rows = conn.execute(query).fetchall()
+        
+    except Exception as e:
+        print(e)
+        return
+
+    print(f"{'Product ID':<12}{'Name':<12}{'Category':<15}{'Quantity':<10}{'Unit Price':<5}")
+    print("-" * 60)
+
+    for product in rows:
+        print(f"{product[0]:<12}{product[1]:<12}{product[2]:<15}{product[3]:<10}{product[4]:<5}")
 
 def search_products(conn):
     print("Hello!")
