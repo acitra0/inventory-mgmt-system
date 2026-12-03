@@ -33,13 +33,15 @@ def get_choice():
 
 def get_connection(db_name):
     try: 
-        return sqlite3.connect(db_name)
+        conn = sqlite3.connect(db_name)
+        cursor = conn.cursor()
+        return conn, cursor
     except Exception as e:
         print(f"Error: {e}")
         raise
 
 # Step 2 - Create a Table in the Database
-def create_table(conn):
+def create_table(conn, cursor):
     query = """
     CREATE TABLE IF NOT EXISTS products (
         id INTEGER PRIMARY KEY,
@@ -51,11 +53,11 @@ def create_table(conn):
     """
     try:
         with conn:
-            conn.execute(query)
+            cursor.execute(query)
     except Exception as e:
         print(e)
 
-def add_product(conn):
+def add_product(conn, cursor):
     query = "INSERT INTO products (name, category, quantity, unit_price) VALUES (?, ?, ?, ?)"
 
     name = input("Enter product name: ").strip().lower()
@@ -79,38 +81,59 @@ def add_product(conn):
 
     try:
         with conn:
-            conn.execute(query,(name, category, quantity, unit_price))
+            cursor.execute(query,(name, category, quantity, unit_price))
         print(f"Product: {name} has been successfully added to your database!")
     except Exception as e:
         print(e)
 
-def view_products(conn):
+def display_results(results):
+    print(f"{'Product ID':<12}{'Name':<12}{'Category':<15}{'Quantity':<10}{'Unit Price':<5}")
+    print("-" * 60)
+
+    for product in results:
+        print(f"{product[0]:<12}{product[1]:<12}{product[2]:<15}{product[3]:<10}{product[4]:<5}")
+
+def view_products(conn, cursor):
     query = "SELECT * FROM products"
 
     try:
         with conn:
-            rows = conn.execute(query).fetchall()
+            results = cursor.execute(query).fetchall()
         
     except Exception as e:
         print(e)
         return
 
-    print(f"{'Product ID':<12}{'Name':<12}{'Category':<15}{'Quantity':<10}{'Unit Price':<5}")
-    print("-" * 60)
+    if not results:
+        print("No products found.")
+        return
 
-    for product in rows:
-        print(f"{product[0]:<12}{product[1]:<12}{product[2]:<15}{product[3]:<10}{product[4]:<5}")
+    display_results(results)
 
-def search_products(conn):
+def search_products(conn, cursor):
+    word = input("Search for product: ").strip().lower()
+    query = "SELECT * FROM products WHERE name LIKE ?"
+
+    try:
+        with conn:
+            results = cursor.execute(query, (f"%{word}%",)).fetchall()
+    except Exception as e:
+        print(e)
+        return
+    
+    if not results:
+        print("No matches.")
+        return
+
+    display_results(results)
+
+def update_stock(conn, cursor):
     print("Hello!")
 
-def update_stock(conn):
+def delete_product(conn, cursor):
     print("Hello!")
 
-def delete_product(conn):
-    print("Hello!")
-
-def inventory_summary(conn):
+def inventory_summary(conn, cursor):
     print("Hello!")
 
 def handle_choice(choice):
@@ -123,15 +146,14 @@ def handle_choice(choice):
         6: inventory_summary 
     }
 
-    actions[choice](conn)
+    actions[choice](conn, cursor)
 
 # Gets a connection with inventory.db, storing it in conn variable
-conn = get_connection("inventory.db")
+conn, cursor = get_connection("inventory.db")
 
 def main():
-    create_table(conn)
     try:
-        create_table(conn)
+        create_table(conn, cursor)
         while True:
             # Shows user the choices
             display_choices()
@@ -152,6 +174,7 @@ def main():
         print(e)
 
     finally: 
+        cursor.close()
         conn.close()
             
     print("Goodbye!")
