@@ -1,4 +1,5 @@
 import sqlite3
+from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 
 categories = ['electronics', 'clothing', 'home', 'food', 'other']
 
@@ -70,9 +71,12 @@ def add_product(conn, cursor):
 
     try: 
         quantity = int(input("Enter quantity: "))
-        unit_price = round(float(input("Enter a price: ")), 2) * 100
+        unit_price = Decimal(input("Enter a price: ")).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP) * 100
     except ValueError:
-        print("Invalid input.")
+        print("Invalid price. Please enter a valid number (e.g., 19.99).")
+        return
+    except InvalidOperation:
+        print("Invalid price. Please enter a valid number (e.g., 19.99).")
         return
 
     if quantity < 0 or unit_price < 0:
@@ -91,7 +95,7 @@ def display_results(results):
     print("-" * 60)
 
     for product in results:
-        print(f"{product[0]:<12}{product[1]:<12}{product[2]:<15}{product[3]:<10}{product[4]:<5}")
+        print(f"{product[0]:<12}{product[1]:<12}{product[2]:<15}{product[3]:<10}{product[4]/100:<5}")
 
 def view_products(conn, cursor):
     query = "SELECT * FROM products"
@@ -127,36 +131,101 @@ def search_products(conn, cursor):
 
     display_results(results)
 
+def id_exists(conn, cursor, product_id:int):
+    query = "SELECT 1 FROM products WHERE id = ?"
+
+    try:
+        with conn:
+            cursor.execute(query, (product_id,))
+            return cursor.fetchone() is not None
+    except Exception as e:
+        print(e)
+        return
+
 def update_stock(conn, cursor):
     try:
         product_id = int(input("Enter a product ID: "))
+        if id_exists(conn, cursor, product_id):
+            pass
+        else:
+            print(f"Product ID {product_id} does not exist.")
+            return
         new_quantity = int(input("Enter updated quantity: "))
     except ValueError:
         print("Invalid input.")
         return
-    
-    if product_id < 0 or new_quantity < 0:
-        print("ID and quantity cannot be negative.")
+
+    if new_quantity < 0:
+        print("Quantity cannot be negative.")
         return
-    
+
     query = "UPDATE products SET quantity = ? WHERE id = ?"
     
     try:
         with conn:
             cursor.execute(query, (new_quantity, product_id))
-            if cursor.rowcount == 0:
-                print(f"Product ID {product_id} does not exist.")
-            else:
-                print("Quantity has been successfully updated.")
     except Exception as e:
         print(e)
         return
 
 def delete_product(conn, cursor):
-    print("Hello!")
+    try:
+        product_id = int(input("Enter a product ID: "))
+        if id_exists(conn, cursor, product_id):
+            pass
+        else:
+            print(f"Product ID {product_id} does not exist.")
+            return
+    except ValueError:
+        print("Invalid input.")
+        return
+    
+    confirm = input("Are you sure you want to delete this?(Yes/No): ").strip().lower()
+    if confirm == "yes":
+        pass
+    elif confirm == "no":
+        return
+    else:
+        print("That is not a valid option.")
+        return
+
+    query = "DELETE FROM products WHERE id = ?"
+    
+    try:
+        with conn:
+            cursor.execute(query, (product_id,))
+        print(f"Product ID {product_id} has been successfully deleted.")
+    except Exception as e:
+        print(e)
+        return
 
 def inventory_summary(conn, cursor):
-    print("Hello!")
+    query = """
+    SELECT
+        COUNT(DISTINCT name) as total_products,
+        SUM(quantity) AS total_units,
+        SUM(quantity * unit_price) AS total_inventory,
+        COUNT(CASE WHEN quantity < 5 THEN 1 END) AS low_stock_count
+    FROM products
+    """
+    try:
+        with conn:
+            total_products, total_units, total_inventory, low_stock_count = cursor.execute(query).fetchone()
+    except Exception as e:
+        print(e)
+
+    print(
+        "===== INVENTORY SUMMARY =====",
+        "",
+        f"Total Products: {total_products}",
+        f"Total Units: {total_units}",
+        f"Total Inventory: {total_inventory}",
+        "",
+        f"Low Stock Products: {low_stock_count}",
+        "",
+        "=============================",
+        sep="\n"
+    )
 
 def handle_choice(choice):
     actions = {
