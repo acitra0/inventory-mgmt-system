@@ -71,7 +71,9 @@ def add_product(conn, cursor):
 
     try: 
         quantity = int(input("Enter quantity: "))
-        unit_price = Decimal(input("Enter a price: ")).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP) * 100
+        unit_price = int(
+            (Decimal(input("Enter a price: ")).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)) * 100
+        )
     except ValueError:
         print("Invalid price. Please enter a valid number (e.g., 19.99).")
         return
@@ -202,7 +204,7 @@ def delete_product(conn, cursor):
 def inventory_summary(conn, cursor):
     query = """
     SELECT
-        COUNT(DISTINCT name) as total_products,
+        COUNT(*) as total_products,
         SUM(quantity) AS total_units,
         SUM(quantity * unit_price) AS total_inventory,
         COUNT(CASE WHEN quantity < 5 THEN 1 END) AS low_stock_count
