@@ -55,13 +55,20 @@ def create_table(conn, cursor):
     try:
         with conn:
             cursor.execute(query)
-    except Exception as e:
-        print(e)
+        
+        print("Products table initialized successfully!")
+
+    except sqlite3.Error as e:
+        print(f"Failed to create products table: {e}")
+        raise
 
 def add_product(conn, cursor):
     query = "INSERT INTO products (name, category, quantity, unit_price) VALUES (?, ?, ?, ?)"
 
     name = input("Enter product name: ").strip().lower()
+    if name == "":
+        print("Product name cannot be empty.")
+        return
 
     category = input("Enter category(electronics, clothing, home, food, other): ").strip().lower()
     # Verifies that user enters one of the five categories
@@ -75,10 +82,10 @@ def add_product(conn, cursor):
             (Decimal(input("Enter a price: ")).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)) * 100
         )
     except ValueError:
-        print("Invalid price. Please enter a valid number (e.g., 19.99).")
+        print("Invalid input.")
         return
     except InvalidOperation:
-        print("Invalid price. Please enter a valid number (e.g., 19.99).")
+        print("Invalid input.")
         return
 
     if quantity < 0 or unit_price < 0:
@@ -97,7 +104,7 @@ def display_results(results):
     print("-" * 60)
 
     for product in results:
-        print(f"{product[0]:<12}{product[1]:<12}{product[2]:<15}{product[3]:<10}{product[4]/100:<5}")
+        print(f"{product[0]:<12}{product[1]:<12}{product[2]:<15}{product[3]:<10}{product[4]/100:<5.2f}")
 
 def view_products(conn, cursor):
     query = "SELECT * FROM products"
@@ -118,6 +125,10 @@ def view_products(conn, cursor):
 
 def search_products(conn, cursor):
     word = input("Search for product: ").strip().lower()
+    if word == "":
+        print("Search cannot be empty.")
+        return
+
     query = "SELECT * FROM products WHERE name LIKE ?"
 
     try:
@@ -166,6 +177,7 @@ def update_stock(conn, cursor):
     try:
         with conn:
             cursor.execute(query, (new_quantity, product_id))
+        print("Stock updated successfully!")
     except Exception as e:
         print(e)
         return
@@ -182,6 +194,17 @@ def delete_product(conn, cursor):
         print("Invalid input.")
         return
     
+    display_query = "SELECT * FROM products WHERE id = ?"
+
+    try:
+        with conn:
+            results = cursor.execute(display_query, (product_id,)).fetchall()
+    except Exception as e:
+        print(e)
+        return
+
+    display_results(results)
+
     confirm = input("Are you sure you want to delete this?(Yes/No): ").strip().lower()
     if confirm == "yes":
         pass
@@ -205,8 +228,8 @@ def inventory_summary(conn, cursor):
     query = """
     SELECT
         COUNT(*) as total_products,
-        SUM(quantity) AS total_units,
-        SUM(quantity * unit_price) AS total_inventory,
+        COALESCE(SUM(quantity), 0) AS total_units,
+        COALESCE(SUM(quantity * unit_price), 0) AS total_inventory,
         COUNT(CASE WHEN quantity < 5 THEN 1 END) AS low_stock_count
     FROM products
     """
@@ -215,13 +238,14 @@ def inventory_summary(conn, cursor):
             total_products, total_units, total_inventory, low_stock_count = cursor.execute(query).fetchone()
     except Exception as e:
         print(e)
+        return
 
     print(
         "===== INVENTORY SUMMARY =====",
         "",
         f"Total Products: {total_products}",
         f"Total Units: {total_units}",
-        f"Total Inventory: {total_inventory}",
+        f"Total Inventory: ${total_inventory/100:.2f}",
         "",
         f"Low Stock Products: {low_stock_count}",
         "",
@@ -229,7 +253,7 @@ def inventory_summary(conn, cursor):
         sep="\n"
     )
 
-def handle_choice(choice):
+def handle_choice(choice, conn, cursor):
     actions = {
         1: add_product,
         2: view_products,
@@ -241,10 +265,9 @@ def handle_choice(choice):
 
     actions[choice](conn, cursor)
 
-# Gets a connection with inventory.db, storing it in conn variable
-conn, cursor = get_connection("inventory.db")
-
 def main():
+    # Gets a connection with inventory.db, storing it in conn variable
+    conn, cursor = get_connection("inventory.db")
     try:
         create_table(conn, cursor)
         while True:
@@ -261,7 +284,7 @@ def main():
                 break
             
             # Evalutes choice if it ranges from 1-6
-            handle_choice(choice)
+            handle_choice(choice, conn, cursor)
             
     except Exception as e:
         print(e)
